@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💧 虹吸原理 AI 探究實驗室</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --water-solid: #2980b9;
+            --bg-color: #f4f6f7;
+            --accent-color: #e74c3c;
+            --ai-chat-bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { color: var(--primary-color); margin: 0 0 5px 0; }
+        .description { color: #666; font-size: 14px; }
+
+        /* 雙欄版面配置 */
+        .main-workspace {
+            display: flex;
+            gap: 20px;
+            max-width: 1100px;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        .simulator-container {
+            flex: 7;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        canvas {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+            cursor: grab;
+            width: 100%;
+            height: auto;
+        }
+        canvas:active { cursor: grabbing; }
+
+        /* AI 聊天面板樣式 */
+        .ai-panel {
+            flex: 4;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            border-top: 6px solid #3498db;
+            overflow: hidden;
+            min-width: 320px;
+        }
+
+        .ai-header {
+            background: #eef2f7;
+            padding: 15px;
+            font-weight: bold;
+            color: var(--primary-color);
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chat-history {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 380px;
+        }
+
+        .message {
+            padding: 10px 14px;
+            border-radius: 10px;
+            max-width: 85%;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .message.ai {
+            background-color: #ebf5fb;
+            color: #2c3e50;
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+
+        .message.user {
+            background-color: #2980b9;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+
+        .ai-interaction-zone {
+            padding: 15px;
+            background: #fdfefe;
+            border-top: 1px solid #edf2f7;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .option-btn {
+            background: white;
+            border: 1px solid #3498db;
+            color: #3498db;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .option-btn:hover { background: #ebf5fb; }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        button.reset-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button.reset-btn:hover { background-color: #1a252f; }
+
+        .status-panel { font-size: 14px; font-weight: bold; display: flex; gap: 10px; }
+        .status-indicator { padding: 3px 10px; border-radius: 20px; background: #2ecc71; color: white; }
+        .status-indicator.broken { background: var(--accent-color); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>💧 虹吸原理 AI 探究實驗室</h1>
+        <div class="description">請跟隨右側 AI 助教的引導，逐步破解虹吸現象的物理奧秘吧！</div>
+    </div>
+
+    <div class="main-workspace">
+        <!-- 左側：實驗模擬區 -->
+        <div class="simulator-container">
+            <canvas id="simCanvas" width="650" height="460"></canvas>
+            <div class="controls">
+                <button id="resetBtn" class="reset-btn">🔄 重新加水並抽氣 (Reset)</button>
+                <div class="status-panel">
+                    <div id="flowStatus">流速: 0.00</div>
+                    <div id="siphonStatus" class="status-indicator">✅ 虹吸作用中</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：AI 輔助對話區 -->
+        <div class="ai-panel">
+            <div class="ai-header">🤖 AI 物理共學助手</div>
+            <div class="chat-history" id="chatHistory">
+                <!-- 訊息會動態生成於此 -->
+            </div>
+            <div class="ai-interaction-zone" id="interactionZone">
+                <!-- 按鈕或輸入框動態生成於此 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const resetBtn = document.getElementById('resetBtn');
+        const flowStatus = document.getElementById('flowStatus');
+        const siphonStatus = document.getElementById('siphonStatus');
+        const chatHistory = document.getElementById('chatHistory');
+        const interactionZone = document.getElementById('interactionZone');
+
+        // 物理核心變數
+        const tank = { x: 50, y: 140, width: 200, height: 250 };
+        const tankBottom = tank.y + tank.height;
+        const initialWaterY = 180;
+        let waterY = initialWaterY;
+        
+        const tubeInlet = { x: 150, y: tankBottom - 25 };
+        const tubePeak = { x: 150, y: 50 };
+        const tubeCurveCenter = { x: 240, y: 50 };
+        const outletX = 480;
+        let outletY = 320;
+
+        let isDragging = false;
+        let isPrimed = true;
+        let particles = [];
+        let flowRate = 0;
+
+        // POE 教學狀態機管理
+        let poeState = 'PREDICT'; // PREDICT -> OBSERVE -> EXPLAIN -> FREE_EXPLORE
+        let lastHintTriggered = ''; 
+
+        // 互動滑鼠與觸控事件
+        function getMousePos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const pos = getMousePos(e);
+            if (Math.abs(pos.x - outletX) < 40 && Math.abs(pos.y - outletY) < 40) {
+                isDragging = true;
+                if (poeState === 'OBSERVE') {
+                    triggerNextPOEStage();
+                }
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const pos = getMousePos(e);
+                outletY = Math.max(50, Math.min(440, pos.y));
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => { isDragging = false; });
+        canvas.addEventListener('mouseleave', () => { isDragging = false; });
+        // 支援行動裝置觸控
+        canvas.addEventListener('touchstart', (e) => {
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousedown', { clientX: touch.clientX, clientY: touch.clientY });
+            canvas.dispatchEvent(mouseEvent);
+        }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDragging) e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent('mousemove', { clientX: touch.clientX, clientY: touch.clientY });
+            canvas.dispatchEvent(mouseEvent);
+        }, { passive: false });
+        canvas.addEventListener('touchend', () => canvas.dispatchEvent(new MouseEvent('mouseup', {})));
+
+        resetBtn.addEventListener('click', () => {
+            waterY = initialWaterY;
+            isPrimed = true;
+            outletY = 320;
+            particles = [];
+            lastHintTriggered = '';
+            siphonStatus.textContent = '✅ 虹吸作用中';
+            siphonStatus.className = 'status-indicator';
+            
+            if(poeState === 'FREE_EXPLORE') {
+                appendChatMessage('ai', '🔄 實驗已重設！你可以繼續自由調整出水口，觀察不同高度的流速變化。');
+            }
+        });
+
+        // 🤖 AI 聊天系統核心函式
+        function appendChatMessage(sender, text) {
+            const msg = document.createElement('div');
+            msg.className = `message ${sender}`;
+            msg.innerHTML = text;
+            chatHistory.appendChild(msg);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        // 初始化 POE 引導階段一：Predict (預測)
+        function initPOE() {
+            appendChatMessage('ai', '👋 同學你好！我是你的 AI 物理實驗助手。在我們動手操作前，先來做個<b>科學預測 (Predict)</b>吧！');
+            appendChatMessage('ai', '📝 <b>問題：如果你用滑鼠「往下拉低」右邊橘色的出水口，管子裡的流速會發生什麼變化？</b>');
+            
+            interactionZone.innerHTML = `
+                <button class="option-btn" onclick="handlePrediction('A')">A) 出水口越低，高度差變大，水流速度會變快</button>
+                <button class="option-btn" onclick="handlePrediction('B')">B) 水往低處流，但速度應該維持固定不變</button>
+                <button class="option-btn" onclick="handlePrediction('C')">C) 管子拉得越長阻力越大，水流反而會變慢</button>
+            `;
+        }
+
+        function handlePrediction(choice) {
+            let userAnsText = choice === 'A' ? '我猜 A，出水口越低流速會越快。' : (choice === 'B' ? '我猜 B，速度應該不會變。' : '我猜 C，管子變長水會變慢。');
+            appendChatMessage('user', userAnsText);
+            
+            setTimeout(() => {
+                appendChatMessage('ai', '很好！這是一個很有價值的假設。接下來讓我們進入<b>觀察階段 (Observe)</b>！');
+                appendChatMessage('ai', '🕹️ 請試著用滑鼠**拖曳右側橘色的出水口上下移動**，親自觀察流速的數字變化。');
+                poeState = 'OBSERVE';
+                interactionZone.innerHTML = `<span style="color:#7f8c8d; font-size:13px;">➔ 任務：請在左側畫布上拖曳移動出水口...</span>`;
+            }, 800);
+        }
+
+        function triggerNextPOEStage() {
+            if(poeState === 'OBSERVE') {
+                poeState = 'EXPLAIN';
+                setTimeout(() => {
+                    appendChatMessage('ai', '📊 <b>進入解釋階段 (Explain)！</b>');
+                    appendChatMessage('ai', '你剛剛親自操作了出水口。請結合你的觀察回答：為什麼出水口低於紅色的「目前水面高度」越多，流速會變得越快呢？');
+                    
+                    interactionZone.innerHTML = `
+                        <button class="option-btn" onclick="handleExplanation(true)">因為出水口與水槽水面的「高度差」越大，兩端形成的壓力差就越大，推動水流的力量越強。</button>
+                        <button class="option-btn" onclick="handleExplanation(false)">因為地心引力只會吸引位置比較低的水，與高度差沒有關係。</button>
+                    `;
+                }, 2000); // 留給學生2秒鐘的操作觀察時間再行發問
+            }
+        }
+
+        function handleExplanation(isCorrect) {
+            if(isCorrect) {
+                appendChatMessage('user', '我覺得是因為高度差變大，導致管內兩端的液壓差也變大，所以驅動力變強。');
+                setTimeout(() => {
+                    appendChatMessage('ai', '🎯 <b>完全正確！你太棒了！</b> 虹吸原理的核心就是靠液位的高度差（Head difference）來產生驅動壓力差。高度差越大，流速越快。');
+                    enterFreeExplore();
+                }, 800);
+            } else {
+                appendChatMessage('user', '地心引力單純拉扯低處的水。');
+                setTimeout(() => {
+                    appendChatMessage('ai', '💡 稍微修正一下喔！引力確實是根本原因，但關鍵在於「出水口」與「水槽水面」之間的<b>相對高度差</b>。這個高度差決定了兩邊的液體重量失衡程度。你可以在接下來的自由探索中驗證這一點！');
+                    enterFreeExplore();
+                }, 800);
+            }
+        }
+
+        function enterFreeExplore() {
+            poeState = 'FREE_EXPLORE';
+            appendChatMessage('ai', '🔓 <b>解鎖自由探索模式</b><br>現在你可以隨意把玩這個模擬器了！你可以試試看如果將出水口拉得<b>比水面高</b>，或是等水吸乾時，會發生什麼好玩的物理現象？');
+            interactionZone.innerHTML = `<span style="color:#27ae60; font-size:13px; font-weight:bold;">✅ POE 探究完成！自由實驗中。</span>`;
+        }
+
+        // 核心物理引擎升級：置入即時狀態診斷 (Real-time Hinting)
+        function updatePhysics() {
+            if (isPrimed) {
+                // 🛑 即時提示觸發點 1：水位降到吸水管口之下
+                if (waterY >= tubeInlet.y) {
+                    isPrimed = false;
+                    flowRate = 0;
+                    waterY = tubeInlet.y;
+                    siphonStatus.textContent = '❌ 虹吸中斷 (水位低於管口)';
+                    siphonStatus.className = 'status-indicator broken';
+                    
+                    if (lastHintTriggered !== 'LOW_WATER') {
+                        lastHintTriggered = 'LOW_WATER';
+                        appendChatMessage('ai', '⚠️ <b>AI 即時提示：</b> 哇！水面已經降到左側管口以下了！空氣被吸入管內，破壞了水的連續性與壓力平衡，所以虹吸現象就中斷了。這就是為什麼平常抽水時，吸水端一定要牢牢沒入水中喔！');
+                    }
+                }
+                // 💧 正常虹吸運作
+                else if (outletY > waterY) {
+                    let headDifference = outletY - waterY;
+                    flowRate = Math.sqrt(headDifference) * 0.04;
+                    waterY += flowRate * 0.12; 
+                    
+                    if (Math.random() < 0.5 + flowRate) {
+                        particles.push({
+                            x: outletX + (Math.random() * 8 - 4), y: outletY,
+                            vx: (Math.random() * 2 - 1) * 0.5, vy: Math.random() * 2 + flowRate * 3,
+                            life: 1.0
+                        });
+                    }
+                } 
+                // 🛑 即時提示觸發點 2：出水口拉得比水面高
+                else if (outletY <= waterY) {
+                    isPrimed = false;
+                    flowRate = 0;
+                    siphonStatus.textContent = '❌ 虹吸中斷 (出水口過高)';
+                    siphonStatus.className = 'status-indicator broken';
+                    
+                    if (lastHintTriggered !== 'HIGH_OUTLET') {
+                        lastHintTriggered = 'HIGH_OUTLET';
+                        appendChatMessage('ai', '⚠️ <b>AI 即時提示：</b> 注意看！你把出水口拉得比紅色虛線（水面）還要高了。這時候出水口承受的大氣壓力與液體重力反向推動，管子裡的水會倒流回水槽，虹吸現象自然就流不出來囉！');
+                    }
+                }
+            } else {
+                flowRate = 0;
+            }
+
+            // 更新水滴粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life -= 0.02;
+                if (p.life <= 0 || p.y > 480) particles.splice(i, 1);
+            }
+
+            flowStatus.textContent = `流速: ${flowRate.toFixed(2)}`;
+        }
+
+        // 畫布渲染
+        function drawPath(isInner) {
+            ctx.beginPath();
+            ctx.moveTo(tubeInlet.x, tubeInlet.y);
+            ctx.lineTo(tubePeak.x, tubePeak.y);
+            ctx.quadraticCurveTo(tubePeak.x, tubePeak.y - 40, tubeCurveCenter.x, tubePeak.y - 40);
+            ctx.bezierCurveTo(350, tubePeak.y - 40, outletX - 20, outletY - 60, outletX, outletY);
+            
+            if (!isInner) {
+                ctx.lineWidth = 22; ctx.strokeStyle = '#7f8c8d'; ctx.stroke();
+            } else {
+                ctx.lineWidth = 14;
+                ctx.strokeStyle = (isPrimed && waterY < tubeInlet.y) ? '#2980b9' : '#eef2f3';
+                ctx.stroke();
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 水槽積水
+            ctx.fillStyle = 'rgba(52, 152, 219, 0.35)';
+            ctx.fillRect(tank.x, waterY, tank.width, tankBottom - waterY);
+            
+            // 水槽外框
+            ctx.beginPath();
+            ctx.moveTo(tank.x, tank.y); ctx.lineTo(tank.x, tankBottom);
+            ctx.lineTo(tank.x + tank.width, tankBottom); ctx.lineTo(tank.x + tank.width, tank.y);
+            ctx.lineWidth = 4; ctx.strokeStyle = '#2c3e50'; ctx.stroke();
+
+            // 繪製水管
+            drawPath(false);
+            drawPath(true);
+
+            // 出水口把手
+            ctx.beginPath(); ctx.arc(outletX, outletY, 14, 0, Math.PI * 2);
+            ctx.fillStyle = isDragging ? '#e74c3c' : '#e67e22'; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = '#333'; ctx.stroke();
+            ctx.fillStyle = '#fff'; ctx.font = '11px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('↕', outletX, outletY);
+
+            // 水流粒子
+            ctx.fillStyle = '#3498db';
+            particles.forEach(p => {
+                ctx.beginPath(); ctx.arc(p.x, p.y, 4 * p.life, 0, Math.PI * 2); ctx.fill();
+            });
+
+            // 圖面手繪感手打標籤
+            ctx.fillStyle = '#2c3e50'; ctx.font = '15px Microsoft JhengHei';
+            ctx.textAlign = 'left';
+            ctx.fillText('↓ 水面會下降', tank.x - 30, waterY + 25);
+            ctx.textAlign = 'right';
+            ctx.fillText('可自由移動 ↙', outletX - 20, outletY - 15);
+            
+            // 動態基準紅色虛線
+            ctx.beginPath(); ctx.moveTo(tank.x + tank.width, waterY); ctx.lineTo(canvas.width - 10, waterY);
+            ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(231, 76, 60, 0.4)';
+            ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+            
+            ctx.fillStyle = 'rgba(231, 76, 60, 0.8)'; ctx.textAlign = 'right'; ctx.font = '12px Microsoft JhengHei';
+            ctx.fillText('目前水面高度', canvas.width - 10, waterY - 6);
+        }
+
+        function loop() {
+            updatePhysics();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // 啟動實驗室
+        window.onload = () => {
+            initPOE();
+            loop();
+        };
+    </script>
+</body>
+</html>
